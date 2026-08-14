@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "parcel-locker-freight-abm"
+version = "0.1.0"
+description = "Geospatial agent-based model of parcel delivery, lockers, routing, emissions, and exposure"
+requires-python = ">=3.11"
+authors = [{ name = "Mustafa Fardin" }]
+readme = "README.md"
+dependencies = [
+  "geopandas>=0.14",
+  "joblib>=1.4",
+  "matplotlib>=3.8",
+  "networkx>=3.3",
+  "numpy>=1.26",
+  "osmnx>=2.0.0",
+  "pandas>=2.2",
+  "requests>=2.31",
+  "shapely>=2.0",
+  "tqdm>=4.66",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

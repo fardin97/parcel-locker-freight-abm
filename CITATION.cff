@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this research software, please cite it using the metadata below."
+title: "Parcel-locker freight agent-based model"
+type: software
+authors:
+  - family-names: Fardin
+    given-names: Mustafa
+year: 2026
+keywords:
+  - agent-based modeling
+  - last-mile delivery
+  - parcel lockers
+  - geospatial simulation
+  - freight emissions
+repository-code: "https://github.com/fardin97/parcel-locker-freight-abm"
