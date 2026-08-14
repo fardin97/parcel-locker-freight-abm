@@ -1,135 +1,182 @@
-# Parcel-locker freight agent-based model
+# Multi-city parcel-locker freight ABM and exposure-equity analysis
 
-A geospatial Python model for studying how parcel-locker adoption and last-mile
-delivery operations interact with demand, routing, failed deliveries, personal
-pickup travel, vehicle activity, emissions, and aggregate exposure.
+A geospatial agent-based research system for testing how parcel-locker adoption
+and network design reshape carrier operations, customer pickup travel,
+pollutant emissions, and the demographic distribution of modeled local NOx
+burden.
 
-This repository is a publication-focused extraction of the model's reusable
-source package. Multi-gigabyte raw geospatial inputs, caches, generated runs,
-and research workspaces are deliberately excluded.
+The study combines Census-block synthetic populations, e-commerce demand,
+OpenStreetMap routing, delivery operations, MOVES4-derived emission factors, a
+private AERMOD integration, and repeated-measures factorial inference across six
+New York City and Seattle contexts. This repository publishes the reusable ABM,
+statistical methods, and curated aggregate evidence. The private AERMOD code,
+proprietary inputs, raw trajectories, and concentration surfaces are not
+distributed and cannot be reproduced from this extraction alone.
 
-## System design
+## Research result at a glance
+
+| Finding | Result |
+|---|---:|
+| Balanced experiment | 2,700 simulations |
+| Full-preference system NOx change across six contexts | −79.0% to −84.6% |
+| Median imbalance variation explained by preference | 52.8% NYC / 71.2% Seattle |
+| Median variation explained by preference × locker siting | 20.0% NYC / 10.9% Seattle |
+| Matched cross-city direction agreement for preference | 50.0% |
+
+![Factorial importance and full-preference NOx results](figures/factorial_results.png)
+
+The central result is not simply that greater locker adoption reduced simulated
+NOx. Adoption was the dominant driver of demographic burden redistribution, and
+locker siting was its strongest moderator. Preference effects were widespread
+in both cities, yet matched demographic directions agreed only half the time.
+The transferable conclusion is therefore that adoption and siting must be
+evaluated together—not that the same population group will experience the same
+direction in another city.
+
+## Integrated model
 
 ```mermaid
 flowchart LR
-    A["Public geospatial and demographic inputs"] --> B["Synthetic people and households"]
-    C["OSM drive and walk networks"] --> D["Cached network routers"]
-    B --> E["Parcel demand and delivery choice"]
-    E --> F["Distribution-center dispatch"]
-    F --> G["Driver routes, parking, dolly tours, delivery attempts"]
-    G --> H["Home deliveries and parcel lockers"]
-    H --> I["Personal locker-pickup trips"]
+    A["Census, ACS, LODES, buildings"] --> B["Census-block synthetic residents"]
+    C["OSM drive and walk networks"] --> D["Time-dependent routing"]
+    B --> E["Ordinal-logit e-commerce demand"]
+    E --> F["Home or parcel-locker assignment"]
+    F --> G["DC clustering and driver dispatch"]
     D --> G
-    D --> I
-    G --> J["VMT, service, time, and emissions metrics"]
-    I --> J
-    J --> K["Spatial exposure and equity summaries"]
+    G --> H["Routes, parking, walking tours, failures, idling"]
+    H --> I["Carrier and customer VMT"]
+    I --> J["MOVES4-derived CO2, NOx, PM10 factors"]
+    J --> K["Private AERMOD integration"]
+    K --> L["Block receptors and demographic allocation"]
+    L --> M["Repeated-measures factorial inference"]
 ```
 
-The main package is organized around seven concerns:
+The ABM retains the interaction that makes lockers environmentally ambiguous:
+carrier consolidation occurs while some recipients add pickup travel. It models
+person demand, distribution-center dispatch, delivery-driver tours, parking and
+walking subclusters, attended-delivery failures, redelivery, locker queues,
+customer pickup mode, VMT, and moving/idling emissions.
 
-- `io`: Census/TIGER, LODES, building, and demographic acquisition helpers;
-- `synthpop`: rule-based synthetic-population construction;
-- `network`: OSM graph preparation and cached routing;
-- `spatial`: blocks, building assignment, and spatial utilities;
-- `freight`: demand, dispatch, clustering, driver operations, parcel lockers,
-  emissions, trips, VMT, and daily/multi-run simulation;
-- `sim`: person commute movement; and
-- `exposure`: aggregate network and population exposure summaries.
+## Study design
 
-## Research questions supported
+The experiment crosses:
 
-- How does parcel-locker preference redistribute home-delivery and pickup VMT?
-- How do van capacity, distribution-center dispatch, and cluster radius affect
-  failed deliveries and driver time?
-- How do speed-dependent moving and idling factors change CO2, NOx, and PM10
-  estimates?
-- Which neighborhoods or population groups receive different aggregate
-  exposure burdens under alternative facility and delivery scenarios?
+- parcel-locker preference: 5.5%, 25%, 50%, 75%, and 100%;
+- active lockers: 2, 3, and 4 in a nested deployment sequence;
+- capacity–fleet configurations: 200, 300, and 400 packages; and
+- ten common-random-number seeds for one modeled day in each context.
 
-The code supports those analyses; this publication copy does not claim that
-every research scenario has been independently reproduced from a fresh data
-download.
+Three contrasting ZCTAs are modeled per city:
 
-## Install
+| City | Residential | Mixed-use | High-activity |
+|---|---:|---:|---:|
+| New York City | 11221 | 11218 | 10001 |
+| Seattle | 98115 | 98122 | 98104 |
 
-Python 3.11 is recommended. Geospatial packages may be easiest to install with
-conda/mamba, but a standard virtual environment also works when compatible
-binary wheels are available.
+Each city's residential reference population contains 35,000 synthetic person
+agents; other contexts are population-scaled. These are spatially allocated
+synthetic samples, not complete enumerations of real residents.
+
+See [`docs/STUDY_DESIGN.md`](docs/STUDY_DESIGN.md) for population construction,
+the exact seeds, the `5 × 3 × 3 × 10 × 6` run calculation, outcome definitions,
+and the inferential design.
+
+## Statistical evidence
+
+Seed is treated as a repeated-measures subject because the same ten seeds appear
+in every policy cell. Design-wide effects use an orthogonal factorial
+decomposition with Greenhouse–Geisser correction. Low-to-high policy contrasts
+use exact paired sign flipping over all 1,024 assignments, followed by
+Benjamini–Hochberg FDR control across 48 context–group outcomes per city and
+effect.
+
+The reusable implementation is in
+[`src/zip_abm/analysis/factorial_inference.py`](src/zip_abm/analysis/factorial_inference.py).
+Its Greenhouse–Geisser calculations were checked against the archived
+seed-level analysis before release.
+
+Curated aggregate evidence:
+
+- [`results/factorial_effect_summary.csv`](results/factorial_effect_summary.csv)
+  reports factor importance and supported outcome counts;
+- [`results/main_factor_tradeoffs.csv`](results/main_factor_tradeoffs.csv)
+  reports NOx and marginal-disparity endpoint contrasts;
+- [`results/cross_city_transferability.csv`](results/cross_city_transferability.csv)
+  tests whether matched effects transfer between cities; and
+- [`results/simulation_qc.csv`](results/simulation_qc.csv) confirms full-grid
+  completion and numerical mass/share balance.
+
+The files contain no people, addresses, orders, routes, facilities, or
+concentration surfaces. [`results/SOURCE_MANIFEST.csv`](results/SOURCE_MANIFEST.csv)
+records the logical archive source, original checksum, and transformation for
+each public table.
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `src/zip_abm/io` | Census/TIGER, LODES, building, and demographic helpers |
+| `src/zip_abm/synthpop` | Synthetic-population attributes |
+| `src/zip_abm/network` | OSM graph preparation and cached routing |
+| `src/zip_abm/freight` | Demand, dispatch, drivers, lockers, pickup travel, VMT, and emissions |
+| `src/zip_abm/exposure` | Public spatial-allocation interface demo |
+| `src/zip_abm/analysis` | Exact and repeated-measures factorial inference |
+| `docs` | Study design and emissions/dispersion provenance |
+| `results` | Aggregate-only findings, QC, and source manifest |
+| `figures` | Recruiter- and publication-ready aggregate visualization |
+| `tests` | Mathematical, packaging, privacy, and artifact invariants |
+
+## Install and verify
+
+Python 3.11 is recommended. Geospatial binary dependencies may be easiest to
+install with conda/mamba; a standard virtual environment also works when
+compatible wheels are available.
 
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -e .
-```
-
-The package imports as `zip_abm` for backward compatibility with the research
-codebase:
-
-```python
-from zip_abm.config import Config
-
-cfg = Config(zcta="11221", seed=42, n_agents=2_000)
-```
-
-`Config` creates local `outputs/cache` and `outputs/logs` directories. Network
-downloads and a real run require internet access, source-data review, and
-scenario locations for distribution centers and lockers. Read
-[`DATA_SOURCES.md`](DATA_SOURCES.md) before attempting a full experiment.
-
-## Core assumptions visible in the default configuration
-
-| Area | Default or formulation |
-|---|---|
-| Study area | ZCTA 11221 |
-| Reproducibility seed | 42 |
-| Publication-scale population | 2,000 agents |
-| Driver work window | 07:30-08:30 departure; 19:00 end/cutoff |
-| Drivers | 11 per distribution center |
-| Van capacity | 200 parcels |
-| Delivery attempts | Up to 4 |
-| Parcel-locker preference | 0.055 |
-| Subcluster radius | 0.25 mile |
-| Moving emissions | Piecewise-linear interpolation at 5, 20, 25, and 35 mph |
-| Pollutants | CO2, NOx, PM10 |
-
-These are model inputs, not universal empirical constants. Scenario-specific
-facility coordinates are intentionally blank in `Config` and must be supplied
-by the researcher.
-
-## Verification
-
-The public test suite checks deterministic mathematical and packaging
-invariants without downloading data: ordinal probabilities sum to one,
-weighted clustering handles basic edge cases, moving/idling emissions retain
-their units, configuration paths remain local, modules compile, and the release
-contains no private paths or large/raw artifacts.
-
-```bash
 python -m unittest discover -s tests -v
 ```
 
-See [`QUALITY_REPORT.md`](QUALITY_REPORT.md) for the checked boundary.
+A real operational run additionally requires reviewed public-data versions and
+scenario locations for distribution centers and lockers. Read
+[`DATA_SOURCES.md`](DATA_SOURCES.md) before attempting one.
+
+## Emissions and AERMOD boundary
+
+The public code applies MOVES4-derived speed-bin factors; it does not run MOVES4
+or recreate its regulatory database. The research workflow's implemented
+AERMOD integration remains private because it depends on proprietary inputs.
+This repository does not distribute AERMOD, private meteorology or
+configuration, source/receptor files, or concentration outputs, and it cannot
+reproduce that stage independently.
+
+The public repository does not substitute a simplified exposure result for the
+private AERMOD stage. Full provenance, units, and the boundary of the public
+spatial-allocation interface are documented in
+[`docs/EMISSIONS_PROVENANCE.md`](docs/EMISSIONS_PROVENANCE.md).
 
 ## Limitations
 
-- The current configuration includes calibrated or literature-derived values
-  whose complete source-by-parameter data dictionary still needs publication.
-- Facility coordinates and some scenario-specific inputs are not bundled.
-- OSM and public-data services change; reproducible studies should archive
-  source versions and checksums separately where their terms allow.
-- Synthetic demand and routing outputs are model results, not observed trips.
-- Emissions are factor-based estimates and do not replace regulatory inventory
-  or dispersion modeling.
-- Aggregate exposure summaries should not be interpreted as individual health
-  effects or causal estimates.
+- The six ZCTAs are contrasting case studies, not representative citywide
+  samples.
+- Ten seeds quantify Monte Carlo variation for one modeled day; they do not
+  propagate meteorological, behavioral, demographic, factor-source, or
+  structural uncertainty.
+- Synthetic demand and routing are modeled behavior, not observed trips.
+- Burden-share imbalance is compositional and conditional on allocable modeled
+  NOx; it is not measured concentration, inhaled dose, health risk, or a causal
+  estimate.
+- Private inputs and large research artifacts prevent a one-command public
+  recreation of the complete dissertation experiment.
 
 ## Author and reuse
 
 Mustafa Fardin, Pennsylvania State University. Citation metadata are in
 [`CITATION.cff`](CITATION.cff).
 
-No open-source license is granted in this publication copy. The model is part
-of ongoing research and includes methods and parameters whose redistribution
-and attribution should be reviewed before an open-source license is selected.
+No open-source license is granted in this publication copy. Research ownership,
+parameter-source attribution, proprietary-data obligations, and redistribution
+rights should be reviewed before a license is selected.

@@ -12,7 +12,8 @@ bundle the large input/output tree used in the research workspace.
 | U.S. Census APIs | Aggregate demographic marginals | Save query definitions and variable dictionaries, not API responses with unnecessary fields. |
 | OpenStreetMap | Drive/walk networks and routing attributes | Retain OSM attribution and record snapshot/download date. |
 | Building or address-point sources | Candidate residences/facilities | Review local licensing and remove owner/address fields not needed by the model. |
-| Speed/emission factors | Time and emissions calculations | Document the original table, units, vehicle class, model year, and interpolation rule before scientific release. |
+| EPA MOVES4-derived factors | Speed-dependent moving and idling emissions | Record MOVES version, geography/year, source and fuel types, processes, environmental assumptions, export query, units, conversions, and checksum. The public code consumes derived factors; it does not run MOVES. |
+| Private AERMOD inputs | Roadway dispersion and block-receptor estimates in the research workflow | Proprietary meteorology and related configurations are not redistributable. Do not publish the private runner, inputs, source/receptor files, or concentration surfaces. |
 
 ## Files intentionally excluded
 
@@ -20,6 +21,7 @@ bundle the large input/output tree used in the research workspace.
 - GeoPackages, shapefiles, rasters, GraphML caches, and downloaded archives;
 - OSM query caches and routing caches;
 - row-level synthetic populations, vehicle traces, and exposure surfaces;
+- proprietary AERMOD inputs, private integration code, and concentration surfaces;
 - fitted surrogate models and generated predictions;
 - experiment logs, notebook checkpoints, videos, and plot batches; and
 - duplicate workspace and ZIP copies.
@@ -40,6 +42,9 @@ A scientific run should record at least:
 - facility locations and scenario parameters;
 - simulation start/end time and replication count; and
 - output units, aggregation level, and uncertainty summary.
+
+The emissions and dispersion boundary is documented in
+[`docs/EMISSIONS_PROVENANCE.md`](docs/EMISSIONS_PROVENANCE.md).
 
 The current publication copy provides model source and lightweight invariants.
 It does not include a complete archived data bundle or claim a one-command
