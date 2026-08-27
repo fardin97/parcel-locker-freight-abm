@@ -21,6 +21,27 @@ def _hour_idx(t_sec: int) -> int:
     return int((int(t_sec) // 3600) % 24)
 
 
+def _hourly_fractions(t_start: int, duration_s: int):
+    """Yield ``(hour, fraction)`` slices for a simulated time interval.
+
+    Fractions sum to one, including when the interval crosses midnight.  A
+    zero-duration event is assigned to its starting hour.
+    """
+    duration = max(0, int(duration_s))
+    if duration == 0:
+        yield _hour_idx(t_start), 1.0
+        return
+
+    current = int(t_start)
+    remaining = duration
+    while remaining > 0:
+        end_of_hour = ((current // 3600) + 1) * 3600
+        seconds = min(remaining, end_of_hour - current)
+        yield _hour_idx(current), float(seconds) / float(duration)
+        current += seconds
+        remaining -= seconds
+
+
 def add_node_emissions_to_nearest_edge(
     router,
     node_id: int,
@@ -66,35 +87,13 @@ def add_node_emissions_to_nearest_edge(
     if (edge_co2_kg_by_hour is None and edge_nox_kg_by_hour is None and edge_pm10_kg_by_hour is None):
         return ei
 
-    dur = max(0, int(duration_s))
-    if dur <= 0:
-        # allocate everything to hour of t_start
-        h = _hour_idx(int(t_start))
+    for h, fraction in _hourly_fractions(t_start, duration_s):
         if edge_co2_kg_by_hour is not None:
-            edge_co2_kg_by_hour[h, ei] += float(co2_kg)
+            edge_co2_kg_by_hour[h, ei] += float(co2_kg) * fraction
         if edge_nox_kg_by_hour is not None:
-            edge_nox_kg_by_hour[h, ei] += float(nox_kg)
+            edge_nox_kg_by_hour[h, ei] += float(nox_kg) * fraction
         if edge_pm10_kg_by_hour is not None:
-            edge_pm10_kg_by_hour[h, ei] += float(pm10_kg)
-        return ei
-
-    t = int(t_start)
-    remaining = dur
-    while remaining > 0:
-        h = _hour_idx(t)
-        end_of_hour = ((t // 3600) + 1) * 3600
-        dt = min(remaining, max(1, end_of_hour - t))
-        frac = float(dt) / float(dur)
-
-        if edge_co2_kg_by_hour is not None:
-            edge_co2_kg_by_hour[h, ei] += float(co2_kg) * frac
-        if edge_nox_kg_by_hour is not None:
-            edge_nox_kg_by_hour[h, ei] += float(nox_kg) * frac
-        if edge_pm10_kg_by_hour is not None:
-            edge_pm10_kg_by_hour[h, ei] += float(pm10_kg) * frac
-
-        t += int(dt)
-        remaining -= int(dt)
+            edge_pm10_kg_by_hour[h, ei] += float(pm10_kg) * fraction
 
     return ei
 
@@ -262,7 +261,8 @@ def run_drive_legs(
                 continue
 
             length_m = float(em_m[i])
-            hour = _hour_idx(t)
+            edge_start_t = t
+            hour = _hour_idx(edge_start_t)
 
             cap_mph = _hourly_cap_mph(cfg, vehicle, hour)
             spd_lim_mph = _edge_speed_limit_mph(router, ei)
@@ -274,12 +274,11 @@ def run_drive_legs(
             mps = spd_used_mph * 1609.344 / 3600.0
             dt = int(round(length_m / mps))
             dt = max(dt, 1)
-            t += dt
+            t = edge_start_t + dt
 
             miles = length_m * MI_PER_M
             tot_vmt += miles
             edge_vmt_mi[ei] += float(miles)
-            edge_vmt_by_hour[hour, ei] += float(miles)
 
             co2, nox, pm10 = _edge_emissions(emodel, vehicle, spd_used_mph, miles)
             tot_co2 += co2
@@ -294,10 +293,15 @@ def run_drive_legs(
             if edge_pm10_kg is not None:
                 edge_pm10_kg[ei] += float(pm10)
 
-            if edge_co2_kg_by_hour is not None:
-                edge_co2_kg_by_hour[hour, ei] += float(co2)
-            if edge_nox_kg_by_hour is not None:
-                edge_nox_kg_by_hour[hour, ei] += float(nox)
-            if edge_pm10_kg_by_hour is not None:
-                edge_pm10_kg_by_hour[hour, ei] += float(pm10)
+            # Preserve clock-hour resolution when an edge spans a boundary.
+            # Daily totals above remain unchanged; only their hourly placement
+            # is prorated by simulated travel time.
+            for activity_hour, fraction in _hourly_fractions(edge_start_t, dt):
+                edge_vmt_by_hour[activity_hour, ei] += float(miles) * fraction
+                if edge_co2_kg_by_hour is not None:
+                    edge_co2_kg_by_hour[activity_hour, ei] += float(co2) * fraction
+                if edge_nox_kg_by_hour is not None:
+                    edge_nox_kg_by_hour[activity_hour, ei] += float(nox) * fraction
+                if edge_pm10_kg_by_hour is not None:
+                    edge_pm10_kg_by_hour[activity_hour, ei] += float(pm10) * fraction
     return int(t), float(tot_vmt), float(tot_co2), float(tot_nox), float(tot_pm10)

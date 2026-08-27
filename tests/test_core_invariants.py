@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from zip_abm.config import Config
 from zip_abm.analysis.factorial_inference import (
@@ -16,6 +17,7 @@ from zip_abm.analysis.factorial_inference import (
 from zip_abm.freight.clustering import weighted_kmeans
 from zip_abm.freight.demand import ordinal_probs
 from zip_abm.freight.emissions import EmissionModel
+from zip_abm.freight.trips import Leg, run_drive_legs
 
 
 class CoreModelTests(unittest.TestCase):
@@ -49,6 +51,51 @@ class CoreModelTests(unittest.TestCase):
         self.assertAlmostEqual(one_mile["CO2"], cfg.van_factors[20]["CO2"])
         idle_minute = model.van_idling_emissions(60)
         self.assertAlmostEqual(idle_minute["CO2"], 0.0128)
+
+    def test_drive_edge_activity_is_prorated_across_midnight(self):
+        class OneEdgeRouter:
+            drive_edges_gdf = pd.DataFrame(
+                {"speed_mph": [30.0], "length": [1609.344]}
+            )
+
+            @staticmethod
+            def shortest_edges_congested(vehicle, origin, destination, start_t):
+                return (
+                    np.array([0], dtype=np.int32),
+                    np.array([1609.344], dtype=np.float64),
+                    120.0,
+                )
+
+        cfg = Config(n_agents=1)
+        model = EmissionModel(cfg)
+        edge_vmt = np.zeros(1)
+        hourly_vmt = np.zeros((24, 1))
+        hourly_co2 = np.zeros((24, 1))
+        hourly_nox = np.zeros((24, 1))
+        hourly_pm10 = np.zeros((24, 1))
+
+        end_t, total_vmt, total_co2, total_nox, total_pm10 = run_drive_legs(
+            cfg,
+            OneEdgeRouter(),
+            [Leg(mode_bin=6, vehicle="van", o_node=1, d_node=2, start_t=86340)],
+            edge_vmt,
+            hourly_vmt,
+            model,
+            edge_co2_kg_by_hour=hourly_co2,
+            edge_nox_kg_by_hour=hourly_nox,
+            edge_pm10_kg_by_hour=hourly_pm10,
+        )
+
+        self.assertEqual(end_t, 86460)
+        self.assertAlmostEqual(total_vmt, 1.0)
+        self.assertAlmostEqual(hourly_vmt[23, 0], 0.5)
+        self.assertAlmostEqual(hourly_vmt[0, 0], 0.5)
+        self.assertAlmostEqual(hourly_vmt.sum(), total_vmt)
+        self.assertAlmostEqual(hourly_co2[23, 0], total_co2 / 2)
+        self.assertAlmostEqual(hourly_co2[0, 0], total_co2 / 2)
+        self.assertAlmostEqual(hourly_co2.sum(), total_co2)
+        self.assertAlmostEqual(hourly_nox.sum(), total_nox)
+        self.assertAlmostEqual(hourly_pm10.sum(), total_pm10)
 
     def test_config_uses_local_project_outputs(self):
         cfg = Config(n_agents=1)

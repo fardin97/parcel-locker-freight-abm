@@ -22,7 +22,9 @@ agent decisions and OSM routes
 The agent-based model records delivery-van and customer pickup movement on the
 street network, including distance, time-varying speed, parking/service events,
 and idling. Carrier and customer travel are retained in the same emissions
-accounting boundary.
+accounting boundary. Moving-edge distance and pollutant mass are prorated by
+simulated travel time when an edge crosses a clock-hour boundary, including the
+midnight rollover, so hourly source arrays reconcile with daily totals.
 
 ### MOVES4-derived factors
 
